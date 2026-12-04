@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f9e44">
+<title>Invernadero IoT</title>
+<style>
+  :root{--bg:#f2f5f3;--card:#fff;--tx:#1b1f1d;--mut:#667570;--bd:#dce3df;--ok:#2f9e44;--warn:#e8590c;--err:#e03131;--acc:#1c7ed6;--on:#2f9e44}
+  @media (prefers-color-scheme:dark){:root{--bg:#111513;--card:#1b201d;--tx:#e8ece9;--mut:#9aa6a0;--bd:#2c332f}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--bd)}
+  h1{font-size:18px;margin:0}
+  h2{font-size:15px;margin:0 0 10px}
+  main{max-width:760px;margin:0 auto;padding:12px;display:grid;gap:12px}
+  .badge{font-size:12px;padding:3px 10px;border-radius:99px;color:#fff;background:var(--mut)}
+  .badge.ok{background:var(--ok)} .badge.err{background:var(--err)}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .lbl{font-size:12px;color:var(--mut)} .val{font-size:28px;font-weight:650;margin:2px 0}
+  .sub{font-size:12px;color:var(--mut)}
+  .act{padding:10px 0;border-top:1px solid var(--bd)} .act:first-of-type{border-top:0;padding-top:0}
+  .act-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--bd);color:var(--mut)}
+  .pill.on{background:var(--on);color:#fff}
+  .seg{display:flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+  .seg button{flex:1;border:0;background:transparent;color:var(--tx);padding:9px 4px;font-size:14px}
+  .seg button.on{background:var(--acc);color:#fff;font-weight:600}
+  button{font:inherit;cursor:pointer}
+  .reg{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .reg input{width:64px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:15px}
+  .btn{border:0;border-radius:10px;padding:10px 14px;background:var(--acc);color:#fff;font-weight:600}
+  .btn.sec{background:var(--bd);color:var(--tx)} .btn.red{background:var(--err)}
+  .btn:disabled{opacity:.5}
+  .ref{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--bd)} .ref:first-of-type{border-top:0}
+  .ref span.t{flex:1;font-size:14px} .ref b{min-width:44px;text-align:center;font-size:18px}
+  .ref b.sucio{color:var(--warn)}
+  .st{width:38px;height:38px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:20px}
+  .rango{display:flex;gap:6px;margin-bottom:10px}
+  .rango button{flex:1;padding:7px 0;border-radius:8px;border:1px solid var(--bd);background:transparent;color:var(--tx)}
+  .rango button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  canvas{width:100%;height:170px;display:block}
+  .leyenda{font-size:12px;color:var(--mut);display:flex;gap:12px;flex-wrap:wrap;margin:2px 0 14px}
+  .leyenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  table{width:100%;border-collapse:collapse;font-size:14px} td{padding:6px 0;border-top:1px solid var(--bd)} td:last-child{text-align:right;font-weight:600}
+  tr:first-child td{border-top:0}
+  ul.obs{margin:10px 0 0;padding-left:18px;font-size:14px} ul.obs li{margin:4px 0}
+  .ev{font-size:13px;display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--bd)} .ev:first-child{border-top:0}
+  .ev time{color:var(--mut);white-space:nowrap} .ev span{word-break:break-word}
+  .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .links a{font-size:13px;padding:8px 12px;border-radius:10px;background:var(--bd);color:var(--tx);text-decoration:none}
+  #toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,20px);max-width:90%;background:#222;color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;font-size:14px;z-index:10;text-align:center}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header><h1>🌱 Invernadero</h1><span id="badge" class="badge">Conectando…</span></header>
+<main>
+
+  <section class="grid">
+    <div class="card"><div class="lbl">Temperatura</div><div class="val" id="v-temp">--</div><div class="sub" id="s-temp"></div></div>
+    <div class="card"><div class="lbl">Humedad del aire</div><div class="val" id="v-ha">--</div><div class="sub">DHT22</div></div>
+    <div class="card"><div class="lbl">Humedad del suelo</div><div class="val" id="v-hs">--</div><div class="sub" id="s-hs"></div></div>
+    <div class="card"><div class="lbl">Tanque de agua</div><div class="val" id="v-niv">--</div><div class="sub" id="s-niv"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Control</h2>
+
+    <div class="act">
+      <div class="act-h"><b>💧 Bomba</b><span class="pill" id="p-bomba">OFF</span></div>
+      <div class="seg" data-modo="modo_bomba">
+        <button data-v="auto">Riego auto</button><button data-v="off">Auto desactivado</button>
+      </div>
+      <div class="reg">
+        <input type="number" id="seg-riego" value="10" min="1" max="30" inputmode="numeric"><span class="sub">s</span>
+        <button class="btn" id="btn-regar">Regar ahora</button>
+        <button class="btn sec" id="btn-parar">Parar</button>
+      </div>
+      <div class="sub" id="s-bomba" style="margin-top:8px"></div>
+    </div>
+
+    <div class="act">
+      <div class="act-h"><b>🌀 Ventiladores</b><span class="pill" id="p-vent">OFF</span></div>
+      <div class="seg" data-modo="modo_vent">
+        <button data-v="auto">Auto</button><button data-v="on">Encender</button><button data-v="off">Apagar</button>
+      </div>
+      <div class="sub" id="s-vent" style="margin-top:6px"></div>
+    </div>
+
+    <div class="act">
+      <div class="act-h"><b>💡 Foco</b><span class="pill" id="p-foco">OFF</span></div>
+      <div class="seg" data-modo="modo_foco">
+        <button data-v="auto">Auto</button><button data-v="on">Encender</button><button data-v="off">Apagar</button>
+      </div>
+      <div class="sub" id="s-foco" style="margin-top:6px"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Referencias</h2>
+    <div class="ref" data-k="ref_vent"><span class="t">Ventiladores ON si T &gt;</span><button class="st" data-d="-1">−</button><b id="r-ref_vent">--</b><button class="st" data-d="1">+</button><span class="sub">°C</span></div>
+    <div class="ref" data-k="ref_foco"><span class="t">Foco ON si T &lt;</span><button class="st" data-d="-1">−</button><b id="r-ref_foco">--</b><button class="st" data-d="1">+</button><span class="sub">°C</span></div>
+    <div class="ref" data-k="ref_suelo"><span class="t">Regar si humedad suelo &lt;</span><button class="st" data-d="-1">−</button><b id="r-ref_suelo">--</b><button class="st" data-d="1">+</button><span class="sub">%</span></div>
+    <div class="reg"><button class="btn" id="btn-aplicar" disabled>Aplicar cambios</button><button class="btn sec" id="btn-descartar" disabled>Descartar</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Historial</h2>
+    <div class="rango" id="rango">
+      <button data-h="1">1 h</button><button data-h="6" class="on">6 h</button><button data-h="24">24 h</button><button data-h="168">7 d</button><button data-h="720">30 d</button>
+    </div>
+    <div class="lbl">Temperatura (°C) — líneas: ref. ventilación / ref. foco</div>
+    <canvas id="g-temp"></canvas>
+    <div class="lbl">Humedad (%)</div>
+    <canvas id="g-hum"></canvas>
+    <div class="leyenda"><span><i style="background:#1c7ed6"></i>Aire</span><span><i style="background:#2f9e44"></i>Suelo (línea: referencia)</span></div>
+    <div class="lbl">Nivel del tanque (%)</div>
+    <canvas id="g-niv"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>¿Está bien la planta? <span class="sub" id="res-rango"></span></h2>
+    <table id="res-tabla"></table>
+    <ul class="obs" id="res-obs"></ul>
+    <div class="links">
+      <a href="/api/exportar/lecturas?horas=720" download>⬇ Lecturas (CSV)</a>
+      <a href="/api/exportar/ciclos?horas=720" download>⬇ Ciclos de riego (CSV)</a>
+      <a href="/api/exportar/eventos?horas=720" download>⬇ Eventos (CSV)</a>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Últimos eventos</h2>
+    <div id="eventos"></div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+let estado = null, pin = localStorage.getItem('pin') || '';
+let horas = 6, hist = null, esperando = null, esperandoT = null;
+const sucios = {};
+const REFS = {
+  ref_vent: {tel: 'ref_ventilacion', min: 0, max: 50},
+  ref_foco: {tel: 'ref_foco', min: 0, max: 50},
+  ref_suelo: {tel: 'ref_suelo', min: 0, max: 100},
+};
+const fmt = (v, d = 1, u = '') => (v === null || v === undefined) ? '--' : Number(v).toFixed(d) + u;
+
+function toast(msg, ms = 3500) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms);
+}
+
+// ---------------------------- tiempo real ----------------------------
+function conectarWS() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws.onmessage = e => { estado = JSON.parse(e.data); pintar(); };
+  ws.onclose = () => {
+    const b = $('#badge'); b.textContent = '● Sin servidor'; b.className = 'badge err';
+    setTimeout(conectarWS, 2000);
+  };
+}
+
+function pintar() {
+  const e = estado; if (!e) return;
+  const d = e.datos, b = $('#badge');
+  if (e.conectado) { b.textContent = '● En línea'; b.className = 'badge ok'; }
+  else {
+    b.className = 'badge err';
+    b.textContent = d ? '● Pico sin datos (' + (e.edad_s > 120 ? Math.round(e.edad_s / 60) + ' min' : Math.round(e.edad_s) + ' s') + ')' : '● Esperando al Pico';
+  }
+  if (!d) return;
+
+  $('#v-temp').textContent = fmt(d.temperatura, 1, ' °C');
+  $('#s-temp').textContent = 'Vent > ' + d.ref_ventilacion + ' °C · Foco < ' + d.ref_foco + ' °C';
+  $('#v-ha').textContent = fmt(d.humedad_aire, 1, ' %');
+  $('#v-hs').textContent = fmt(d.humedad_suelo, 0, ' %');
+  $('#s-hs').textContent = 'Ref ' + d.ref_suelo + ' % · lectura cada 10 min';
+  $('#v-niv').textContent = d.nivel_tanque === null ? 'ERROR' : d.nivel_tanque + ' %';
+  $('#s-niv').textContent = d.nivel_seguro ? 'Seguro para regar' : 'NO seguro para regar';
+
+  setPill('#p-bomba', d.bomba, d.bomba ? (d.riego_manual ? 'REGANDO (manual)' : 'REGANDO') : 'OFF');
+  setPill('#p-vent', d.vent_entrada, d.vent_entrada ? 'ON' : 'OFF');
+  setPill('#p-foco', d.foco, d.foco ? 'ON' : 'OFF');
+
+  $$('.seg').forEach(s => $$('button', s).forEach(btn => btn.classList.toggle('on', btn.dataset.v === d[s.dataset.modo])));
+
+  let sb = d.motivo_bomba || '';
+  sb += ' · riegos seguidos: ' + d.riegos_seguidos;
+  if (d.pausa_riego_s > 0) sb += ' · pausa: ' + Math.ceil(d.pausa_riego_s / 60) + ' min';
+  $('#s-bomba').textContent = sb;
+  $('#s-vent').textContent = d.modo_vent === 'auto' ? 'Automático según la referencia' : 'Manual: vuelve a Auto en ' + d.manual_vent_min + ' min';
+  $('#s-foco').textContent = d.modo_foco === 'auto' ? 'Automático según la referencia' : 'Manual: vuelve a Auto en ' + d.manual_foco_min + ' min';
+
+  pintarRefs();
+
+  if (esperando && d.ack_id === esperando) {
+    toast(d.ack_msg || 'Hecho');
+    esperando = null; clearTimeout(esperandoT);
+    for (const k in sucios) delete sucios[k];
+    pintarRefs(); cargarEventos();
+  }
+}
+
+function setPill(sel, on, texto) {
+  const p = $(sel); p.textContent = texto; p.classList.toggle('on', !!on);
+}
+
+// ---------------------------- comandos ----------------------------
+async function enviar(cmd) {
+  if (!pin) { pin = prompt('PIN del panel:') || ''; if (!pin) return false; }
+  try {
+    const r = await fetch('/api/comando', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-PIN': pin},
+      body: JSON.stringify(cmd)
+    });
+    if (r.status === 401) { pin = ''; localStorage.removeItem('pin'); toast('PIN incorrecto'); return false; }
+    if (!r.ok) { const j = await r.json().catch(() => ({})); toast(j.detail || 'Error ' + r.status); return false; }
+    localStorage.setItem('pin', pin);
+    esperando = (await r.json()).id;
+    toast('Enviado, esperando confirmación del Pico…');
+    clearTimeout(esperandoT);
+    esperandoT = setTimeout(() => { if (esperando) { esperando = null; toast('El Pico no confirmó (¿sin conexión?)'); } }, 8000);
+    return true;
+  } catch (err) { toast('Sin conexión con el servidor'); return false; }
+}
+
+$$('.seg button').forEach(btn => btn.onclick = () => enviar({[btn.parentElement.dataset.modo]: btn.dataset.v}));
+$('#btn-regar').onclick = () => {
+  const s = parseInt($('#seg-riego').value, 10);
+  if (!(s >= 1 && s <= 30)) return toast('Duración válida: 1 a 30 s');
+  enviar({regar: s});
+};
+$('#btn-parar').onclick = () => enviar({parar_riego: true});
+
+// ---------------------------- referencias ----------------------------
+function valorRef(k) {
+  return k in sucios ? sucios[k] : (estado && estado.datos ? estado.datos[REFS[k].tel] : null);
+}
+function pintarRefs() {
+  for (const k in REFS) {
+    const el = $('#r-' + k), v = valorRef(k);
+    el.textContent = v === null ? '--' : v;
+    el.classList.toggle('sucio', k in sucios);
+  }
+  const hay = Object.keys(sucios).length > 0;
+  $('#btn-aplicar').disabled = !hay; $('#btn-descartar').disabled = !hay;
+}
+$$('.st').forEach(btn => btn.onclick = () => {
+  const k = btn.closest('.ref').dataset.k, ref = REFS[k], actual = valorRef(k);
+  if (actual === null) return;
+  const nuevo = Math.max(ref.min, Math.min(ref.max, actual + Number(btn.dataset.d)));
+  const original = estado.datos[ref.tel];
+  if (nuevo === original) delete sucios[k]; else sucios[k] = nuevo;
+  pintarRefs();
+});
+$('#btn-descartar').onclick = () => { for (const k in sucios) delete sucios[k]; pintarRefs(); };
+$('#btn-aplicar').onclick = () => {
+  if (valorRef('ref_foco') >= valorRef('ref_vent')) return toast('La referencia del foco debe ser menor que la de ventilación');
+  enviar({...sucios});
+};
+
+// ---------------------------- gráficas ----------------------------
+function grafica(id, series, opts = {}) {
+  const cv = document.getElementById(id), dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const c = cv.getContext('2d'); c.scale(dpr, dpr); c.clearRect(0, 0, w, h);
+  const css = getComputedStyle(document.documentElement);
+  const mut = css.getPropertyValue('--mut').trim(), bd = css.getPropertyValue('--bd').trim();
+  const T = hist ? hist.t : [];
+  const vals = series.flatMap(s => s.d.filter(v => v !== null && v !== undefined));
+  c.font = '11px system-ui'; c.fillStyle = mut;
+  if (T.length < 2 || !vals.length) { c.fillText('Sin datos suficientes todavía', 10, 24); return; }
+
+  (opts.refs || []).forEach(rf => { if (rf.v !== null && rf.v !== undefined) vals.push(rf.v); });
+  let min = opts.min ?? Math.floor(Math.min(...vals) - 1), max = opts.max ?? Math.ceil(Math.max(...vals) + 1);
+  if (min === max) max = min + 1;
+  const L = 34, R = 8, Tp = 8, B = 20, pw = w - L - R, ph = h - Tp - B;
+  const t0 = T[0], t1 = T[T.length - 1];
+  const X = t => L + (t - t0) / (t1 - t0 || 1) * pw, Y = v => Tp + (1 - (v - min) / (max - min)) * ph;
+
+  c.strokeStyle = bd; c.lineWidth = 1; c.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const v = min + (max - min) * i / 4, y = Y(v);
+    c.beginPath(); c.moveTo(L, y); c.lineTo(w - R, y); c.stroke();
+    c.fillText(Math.round(v), L - 4, y + 4);
+  }
+  c.textAlign = 'center';
+  const largo = horas > 24 ? {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'} : {hour: '2-digit', minute: '2-digit'};
+  [t0, (t0 + t1) / 2, t1].forEach((t, i) => {
+    c.textAlign = i === 0 ? 'left' : i === 2 ? 'right' : 'center';
+    c.fillText(new Date(t * 1000).toLocaleString([], largo), i === 0 ? L : i === 2 ? w - R : X(t), h - 5);
+  });
+
+  (opts.refs || []).forEach(rf => {
+    if (rf.v === null || rf.v === undefined) return;
+    c.strokeStyle = rf.c; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(L, Y(rf.v)); c.lineTo(w - R, Y(rf.v)); c.stroke(); c.setLineDash([]);
+  });
+  series.forEach(s => {
+    c.strokeStyle = s.c; c.lineWidth = 2; c.beginPath();
+    let abierto = false;
+    T.forEach((t, i) => {
+      const v = s.d[i];
+      if (v === null || v === undefined) { abierto = false; return; }
+      if (abierto) c.lineTo(X(t), Y(v)); else c.moveTo(X(t), Y(v));
+      abierto = true;
+    });
+    c.stroke();
+  });
+}
+
+function dibujar() {
+  if (!hist) return;
+  const d = estado && estado.datos;
+  grafica('g-temp', [{d: hist.temperatura, c: '#e8590c'}],
+    {refs: d ? [{v: d.ref_ventilacion, c: '#e03131'}, {v: d.ref_foco, c: '#1c7ed6'}] : []});
+  grafica('g-hum', [{d: hist.humedad_aire, c: '#1c7ed6'}, {d: hist.humedad_suelo, c: '#2f9e44'}],
+    {min: 0, max: 100, refs: d ? [{v: d.ref_suelo, c: '#2f9e44'}] : []});
+  grafica('g-niv', [{d: hist.nivel_tanque, c: '#0c8599'}], {min: 0, max: 100});
+}
+
+async function cargarHistorial() {
+  try { hist = await (await fetch('/api/historial?horas=' + horas)).json(); dibujar(); } catch (e) {}
+}
+$$('#rango button').forEach(btn => btn.onclick = () => {
+  horas = Number(btn.dataset.h);
+  $$('#rango button').forEach(b => b.classList.toggle('on', b === btn));
+  cargarHistorial(); cargarResumen();
+});
+window.addEventListener('resize', dibujar);
+
+// ---------------------------- resumen y eventos ----------------------------
+async function cargarResumen() {
+  try {
+    const s = await (await fetch('/api/resumen?horas=' + Math.max(horas, 6))).json();
+    const t = s.temperatura, ha = s.humedad_aire, hs = s.humedad_suelo, g = s.riego, a = s.actuadores;
+    const fila = (k, v) => '<tr><td>' + k + '</td><td>' + v + '</td></tr>';
+    const p = v => v === null ? '--' : v + ' %';
+    $('#res-rango').textContent = '(últimas ' + (s.horas >= 48 ? Math.round(s.horas / 24) + ' días' : s.horas + ' h') + ')';
+    $('#res-tabla').innerHTML =
+      fila('Temperatura mín / prom / máx', fmt(t.min) + ' / ' + fmt(t.prom) + ' / ' + fmt(t.max) + ' °C') +
+      fila('Tiempo en rango ' + t.ideal[0] + '–' + t.ideal[1] + ' °C', p(t.pct_ideal)) +
+      fila('Humedad del aire (prom)', fmt(ha.prom) + ' %') +
+      fila('Humedad del suelo mín / prom / máx', fmt(hs.min, 0) + ' / ' + fmt(hs.prom) + ' / ' + fmt(hs.max, 0) + ' %') +
+      fila('Lecturas de suelo en ' + hs.ideal[0] + '–' + hs.ideal[1] + ' %', p(hs.pct_ideal)) +
+      fila('Riegos realizados', g.riegos) +
+      fila('Tiempo total de bomba', g.segundos_bomba + ' s') +
+      fila('Ventiladores encendidos', a.horas_ventiladores + ' h') +
+      fila('Foco encendido', a.horas_foco + ' h') +
+      fila('Ciclos con riego bloqueado', g.ciclos_bloqueados);
+    $('#res-obs').innerHTML = s.observaciones.map(o => '<li>' + o.replace(/</g, '&lt;') + '</li>').join('');
+  } catch (e) {}
+}
+
+const ICONOS = {bomba: '💧', ventiladores: '🌀', foco: '💡', config: '⚙️', comando: '📲', ack: '✅', pico: '📡'};
+async function cargarEventos() {
+  try {
+    const ev = await (await fetch('/api/eventos?limite=15')).json();
+    $('#eventos').innerHTML = ev.map(x => {
+      const ic = ICONOS[x.tipo.split('_')[0]] || '•';
+      const f = new Date(x.ts * 1000).toLocaleString([], {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'});
+      const txt = (x.tipo + ' ' + (x.detalle || '')).replace(/</g, '&lt;');
+      return '<div class="ev"><time>' + f + '</time><span>' + ic + ' ' + txt + '</span></div>';
+    }).join('') || '<div class="sub">Sin eventos todavía</div>';
+  } catch (e) {}
+}
+
+conectarWS(); cargarHistorial(); cargarResumen(); cargarEventos();
+setInterval(cargarHistorial, 30000);
+setInterval(cargarResumen, 60000);
+setInterval(cargarEventos, 20000);
+</script>
+</body>
+</html>
